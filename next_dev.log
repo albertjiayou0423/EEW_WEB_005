@@ -1,0 +1,49 @@
+
+> earthquake-app@0.1.0 dev
+> next dev
+
+  ▲ Next.js 14.2.35
+  - Local:        http://localhost:3000
+
+ ✓ Starting...
+ ✓ Ready in 1693ms
+ ○ Compiling / ...
+ ✓ Compiled / in 9.3s (1392 modules)
+ GET / 200 in 9966ms
+ ✓ Compiled in 794ms (683 modules)
+ ✓ Compiled in 809ms (1374 modules)
+ ✓ Compiled in 190ms (683 modules)
+ ✓ Compiled in 266ms (1374 modules)
+ ✓ Compiled in 151ms (683 modules)
+ ✓ Compiled in 244ms (1374 modules)
+ ✓ Compiled in 683ms (1360 modules)
+ GET / 200 in 248ms
+ ○ Compiling /api/weather ...
+ ✓ Compiled /api/weather in 793ms (695 modules)
+ ✓ Compiled (699 modules)
+ GET /api/alerts 200 in 1653ms
+ GET /api/alerts 200 in 11ms
+ GET /api/earthquakes 200 in 1815ms
+ GET /api/earthquakes 200 in 9ms
+ GET /api/weather 200 in 10502ms
+ GET /api/earthquakes 200 in 706ms
+ GET / 200 in 131ms
+ GET /api/weather 200 in 102ms
+ GET /api/weather 200 in 42ms
+ GET /api/alerts 200 in 653ms
+ GET /api/alerts 200 in 577ms
+ GET /api/earthquakes 200 in 792ms
+ GET /api/earthquakes 200 in 800ms
+ GET /api/alerts 200 in 527ms
+ ✓ Compiled in 526ms (1368 modules)
+ ✓ Compiled in 1165ms (1378 modules)
+ ✓ Compiled in 339ms (1378 modules)
+ GET / 200 in 244ms
+ ✓ Compiled /api/weather in 295ms (697 modules)
+ ✓ Compiled (699 modules)
+ GET /api/weather 200 in 537ms
+ GET /api/weather 200 in 40ms
+ GET /api/alerts 200 in 761ms
+ GET /api/earthquakes 200 in 297ms
+ GET /api/alerts 200 in 569ms
+ GET /api/earthquakes 200 in 1248ms

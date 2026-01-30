@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Ticker from '@/components/Ticker';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -9,34 +9,52 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Activity, AlertCircle, Waves, Globe, Clock, Zap, RefreshCw } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { getMockTickerData, getMockEarthquakes } from '@/lib/mockData';
+import { fetchEarthquakes, fetchAlerts, fetchWeather } from '@/lib/api';
 
 export default function Home() {
   const [earthquakes, setEarthquakes] = useState([]);
+  const [alerts, setAlerts] = useState([]);
   const [tickerData, setTickerData] = useState([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [lastUpdate, setLastUpdate] = useState(new Date());
 
-  useEffect(() => {
-    setEarthquakes(getMockEarthquakes());
-    setTickerData(getMockTickerData());
+  const updateData = useCallback(async () => {
+    setIsRefreshing(true);
+    const [eqList, alertList, weatherData] = await Promise.all([
+      fetchEarthquakes(),
+      fetchAlerts(),
+      fetchWeather()
+    ]);
+
+    setEarthquakes(eqList);
+    setAlerts(alertList);
+
+    // Construct Ticker Data
+    const ticker = [];
+    alertList.forEach(a => {
+      ticker.push({ id: `alert-${a.id}`, type: a.type, content: `紧急：${a.content}` });
+    });
+
+    // Add top 3 earthquakes to ticker if they are significant (>4.5) or just the latest ones
+    eqList.slice(0, 3).forEach(eq => {
+      ticker.push({ id: `eq-${eq.id}`, type: 'earthquake', content: `${eq.loc} 发生 ${eq.mag} 级地震` });
+    });
+
+    if (weatherData) {
+      ticker.push({ id: 'weather-item', type: 'weather', content: weatherData.content });
+    }
+
+    setTickerData(ticker);
+    setLastUpdate(new Date());
+    setIsRefreshing(false);
   }, []);
 
-  const refreshData = () => {
-    setIsRefreshing(true);
-    // Simulate data update
-    setTimeout(() => {
-      const newEq = {
-        id: `eq-${Date.now()}`,
-        mag: (Math.random() * (6.0 - 2.0) + 2.0).toFixed(1),
-        loc: '新测定地震活动',
-        time: new Date().toLocaleTimeString(),
-        depth: Math.floor(Math.random() * 100) + 'km',
-        color: 'bg-green-500'
-      };
-      setEarthquakes(prev => [newEq, ...prev.slice(0, 4)]);
-      setIsRefreshing(false);
-    }, 800);
-  };
+  useEffect(() => {
+    updateData();
+    // Poll every 60 seconds
+    const interval = setInterval(updateData, 60000);
+    return () => clearInterval(interval);
+  }, [updateData]);
 
   return (
     <div className="flex flex-col gap-0">
@@ -59,7 +77,7 @@ export default function Home() {
 
                 <div className="flex items-center justify-between mb-6">
                   <div className="flex items-center gap-3">
-                    <div className="p-3 bg-red-500 rounded-2xl shadow-red-200 shadow-xl animate-bounce">
+                    <div className={`p-3 rounded-2xl shadow-xl transition-all ${alerts.length > 0 ? 'bg-red-500 shadow-red-200 animate-bounce' : 'bg-slate-400 shadow-slate-200'}`}>
                       <AlertCircle className="w-6 h-6 text-white" />
                     </div>
                     <div>
@@ -67,55 +85,54 @@ export default function Home() {
                       <p className="text-red-600/80 text-sm font-medium">REAL-TIME EMERGENCY ALERTS</p>
                     </div>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={refreshData}
-                    className={isRefreshing ? "animate-spin" : ""}
-                  >
-                    <RefreshCw className="w-5 h-5 text-red-400" />
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-400 font-mono">
+                      更新于: {lastUpdate.toLocaleTimeString()}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={updateData}
+                      disabled={isRefreshing}
+                      className={isRefreshing ? "animate-spin" : ""}
+                    >
+                      <RefreshCw className="w-5 h-5 text-red-400" />
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="space-y-4">
                   <AnimatePresence mode="popLayout">
-                    <motion.div
-                      key="alert-1"
-                      initial={{ opacity: 0, x: -20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, scale: 0.9 }}
-                      whileHover={{ scale: 1.02 }}
-                      className="transition-all duration-300"
-                    >
-                      <Alert variant="destructive" className="bg-white/90 backdrop-blur-sm border-red-200 shadow-md py-4">
-                        <Zap className="h-5 w-5" />
-                        <div className="ml-2">
-                          <AlertTitle className="text-lg font-bold">地震预警 (Level 5+)</AlertTitle>
-                          <AlertDescription className="text-red-700 font-medium">
-                            日本本州东岸近海 M7.2 强烈地震。预计福岛县将有剧烈摇晃。
-                          </AlertDescription>
-                        </div>
-                      </Alert>
-                    </motion.div>
-
-                    <motion.div
-                      key="alert-2"
-                      initial={{ opacity: 0, x: -20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: 0.1 }}
-                      whileHover={{ scale: 1.02 }}
-                      className="transition-all duration-300"
-                    >
-                      <Alert className="bg-white/90 backdrop-blur-sm border-orange-200 shadow-md py-4">
-                        <Waves className="h-5 w-5 text-orange-600" />
-                        <div className="ml-2">
-                          <AlertTitle className="text-lg font-bold text-orange-800">海啸警报</AlertTitle>
-                          <AlertDescription className="text-orange-700 font-medium">
-                            宫城县沿海预计海啸高度 1-3 米。请立即撤离至高处。
-                          </AlertDescription>
-                        </div>
-                      </Alert>
-                    </motion.div>
+                    {alerts.length > 0 ? (
+                      alerts.map((alert, idx) => (
+                        <motion.div
+                          key={alert.id || idx}
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={{ opacity: 0, scale: 0.9 }}
+                          whileHover={{ scale: 1.01 }}
+                          className="transition-all duration-300"
+                        >
+                          <Alert variant={alert.severity === 'high' ? "destructive" : "default"} className="bg-white/90 backdrop-blur-sm border-red-200 shadow-md py-4">
+                            <Zap className="h-5 w-5" />
+                            <div className="ml-2">
+                              <AlertTitle className="text-lg font-bold">{alert.title}</AlertTitle>
+                              <AlertDescription className="text-red-700 font-medium">
+                                {alert.content}
+                              </AlertDescription>
+                            </div>
+                          </Alert>
+                        </motion.div>
+                      ))
+                    ) : (
+                      <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        className="text-center py-8 text-slate-400 italic"
+                      >
+                        当前无活动中的地震或海啸预警
+                      </motion.div>
+                    )}
                   </AnimatePresence>
                 </div>
               </section>
@@ -134,7 +151,7 @@ export default function Home() {
                       <div className="p-2 bg-blue-100 rounded-lg">
                         <Activity className="w-5 h-5 text-blue-600" />
                       </div>
-                      <CardTitle className="text-2xl font-bold text-blue-900">最新观测</CardTitle>
+                      <CardTitle className="text-2xl font-bold text-blue-900">最新地震观测 (CENC)</CardTitle>
                     </div>
                     <Badge variant="secondary" className="bg-blue-500 text-white animate-pulse px-3 py-1">
                       LIVE
@@ -142,39 +159,43 @@ export default function Home() {
                   </div>
                 </CardHeader>
                 <CardContent className="p-0">
-                  <ScrollArea className="h-[450px]">
+                  <ScrollArea className="h-[500px]">
                     <div className="divide-y divide-slate-50">
                       <AnimatePresence initial={false}>
-                        {earthquakes.map((eq, index) => (
-                          <motion.div
-                            key={eq.id}
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: "auto" }}
-                            exit={{ opacity: 0, x: 100 }}
-                            transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                            className="p-6 hover:bg-blue-50/30 transition-all duration-300 flex items-center justify-between group"
-                          >
-                            <div className="flex items-center gap-6">
-                              <motion.div
-                                whileHover={{ rotate: 15, scale: 1.1 }}
-                                className={`w-14 h-14 ${eq.color} rounded-2xl flex flex-col items-center justify-center text-white shadow-lg ring-4 ring-white transition-transform`}
-                              >
-                                <span className="text-[10px] font-black uppercase opacity-80">Mag</span>
-                                <span className="text-xl font-black">{eq.mag}</span>
-                              </motion.div>
-                              <div>
-                                <h3 className="text-lg font-bold text-slate-800 group-hover:text-blue-700 transition-colors">{eq.loc}</h3>
-                                <div className="flex items-center gap-4 text-sm text-slate-400 mt-1.5 font-medium">
-                                  <span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> {eq.time}</span>
-                                  <span className="flex items-center gap-1.5"><Globe className="w-3.5 h-3.5" /> {eq.depth}</span>
+                        {earthquakes.length > 0 ? (
+                          earthquakes.map((eq, index) => (
+                            <motion.div
+                              key={eq.id || index}
+                              initial={{ opacity: 0, height: 0 }}
+                              animate={{ opacity: 1, height: "auto" }}
+                              exit={{ opacity: 0, x: 100 }}
+                              transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                              className="earthquake-item p-6 hover:bg-blue-50/30 transition-all duration-300 flex items-center justify-between group"
+                            >
+                              <div className="flex items-center gap-6">
+                                <motion.div
+                                  whileHover={{ rotate: 15, scale: 1.1 }}
+                                  className={`w-14 h-14 ${eq.color} rounded-2xl flex flex-col items-center justify-center text-white shadow-lg ring-4 ring-white transition-transform`}
+                                >
+                                  <span className="text-[10px] font-black uppercase opacity-80">Mag</span>
+                                  <span className="text-xl font-black">{eq.mag}</span>
+                                </motion.div>
+                                <div>
+                                  <h3 className="text-lg font-bold text-slate-800 group-hover:text-blue-700 transition-colors">{eq.loc}</h3>
+                                  <div className="flex items-center gap-4 text-sm text-slate-400 mt-1.5 font-medium">
+                                    <span className="flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> {eq.time}</span>
+                                    <span className="flex items-center gap-1.5"><Globe className="w-3.5 h-3.5" /> {eq.depth}</span>
+                                  </div>
                                 </div>
                               </div>
-                            </div>
-                            <Button variant="outline" size="sm" className="rounded-full border-slate-200 hover:border-blue-500 hover:text-blue-500 group-hover:bg-white transition-all">
-                              查看波形
-                            </Button>
-                          </motion.div>
-                        ))}
+                              <Button variant="outline" size="sm" className="rounded-full border-slate-200 hover:border-blue-500 hover:text-blue-500 group-hover:bg-white transition-all">
+                                查看波形
+                              </Button>
+                            </motion.div>
+                          ))
+                        ) : (
+                          <div className="p-12 text-center text-slate-400">正在获取地震列表...</div>
+                        )}
                       </AnimatePresence>
                     </div>
                   </ScrollArea>
@@ -202,22 +223,25 @@ export default function Home() {
                   <div className="relative p-5 bg-gradient-to-br from-teal-50 to-white rounded-2xl border border-teal-100 group cursor-pointer hover:shadow-md transition-shadow">
                     <div className="flex items-center justify-between">
                       <div>
-                        <div className="text-xs font-bold text-teal-600 uppercase mb-1">PTWC Status</div>
-                        <div className="text-lg font-bold text-slate-800">太平洋台网</div>
+                        <div className="text-xs font-bold text-teal-600 uppercase mb-1">Status</div>
+                        <div className="text-lg font-bold text-slate-800">JMA Tsunami</div>
                       </div>
                       <div className="w-3 h-3 bg-teal-500 rounded-full shadow-[0_0_8px_rgba(20,184,166,0.6)] animate-pulse" />
                     </div>
                   </div>
 
-                  <div className="relative p-5 bg-gradient-to-br from-red-50 to-white rounded-2xl border border-red-100 group cursor-pointer hover:shadow-md transition-shadow">
+                  <div className="relative p-5 bg-gradient-to-br from-slate-50 to-white rounded-2xl border border-slate-100 group cursor-pointer hover:shadow-md transition-shadow">
                     <div className="flex items-center justify-between">
                       <div>
-                        <div className="text-xs font-bold text-red-600 uppercase mb-1">Regional Alert</div>
-                        <div className="text-lg font-bold text-slate-800">西北太平洋</div>
+                        <div className="text-xs font-bold text-slate-600 uppercase mb-1">Status</div>
+                        <div className="text-lg font-bold text-slate-800">PTWC Pacific</div>
                       </div>
-                      <div className="px-2 py-1 bg-red-100 text-red-600 text-[10px] font-black rounded uppercase">Alerting</div>
+                      <div className="w-3 h-3 bg-green-500 rounded-full" />
                     </div>
                   </div>
+                  <p className="text-xs text-slate-400">
+                    海啸警报通常在强震发生后 5-10 分钟内发出。目前无活跃警报。
+                  </p>
                 </CardContent>
               </Card>
             </motion.div>
@@ -231,13 +255,17 @@ export default function Home() {
                 <CardHeader>
                   <CardTitle className="text-lg font-bold flex items-center gap-2">
                     <Zap className="w-4 h-4 text-yellow-400" />
-                    系统性能
+                    数据源状态
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex justify-between items-center text-sm">
-                    <span className="text-slate-400">处理频率</span>
-                    <span className="font-mono text-yellow-400">120 Hz</span>
+                    <span className="text-slate-400">Wolfx API</span>
+                    <span className="font-mono text-green-400">Connected</span>
+                  </div>
+                  <div className="flex justify-between items-center text-sm">
+                    <span className="text-slate-400">CENC Feed</span>
+                    <span className="font-mono text-green-400">Syncing</span>
                   </div>
                   <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
                     <motion.div
@@ -247,7 +275,7 @@ export default function Home() {
                     />
                   </div>
                   <div className="text-[10px] text-slate-500 mt-2">
-                    所有数据均通过端到端加密传输，并与全球各大地震机构保持同步。
+                    所有地震数据均由相关国家机构发布，本系统仅供参考，请以官方发布为准。
                   </div>
                 </CardContent>
               </Card>

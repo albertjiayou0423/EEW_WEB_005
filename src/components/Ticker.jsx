@@ -71,10 +71,10 @@ export default function Ticker({ data }) {
   const displayItems = [...processedItems, ...processedItems];
 
   return (
-    <div className="w-full bg-white border-b overflow-hidden py-3">
+    <div className="ticker-container w-full bg-white border-b overflow-hidden py-3">
       <div className="relative flex overflow-hidden">
         <motion.div
-          className="flex whitespace-nowrap"
+          className="ticker-content flex whitespace-nowrap"
           animate={{
             x: [0, -100 + "%"],
           }}
